@@ -14,7 +14,7 @@
  * ║                                                           ║
  * ╚═══════════════════════════════════════════════════════════╝
  *
- * 运行: npx tsx 09-data-analytics-agent/demo/main.js
+ * 运行: npx tsx 09-data-analytics-agent/src/index.js
  */
 
 // 加载环境变量（API 密钥等）

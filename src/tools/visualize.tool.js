@@ -6,9 +6,9 @@
  */
 
 import * as z from "zod";
-import { loadFinancialData } from "../csv-loader.js";
+import { loadFinancialData } from "../lib/csv-loader.js";
 import { getCurrentData } from "../state.js";
-import { generateReport } from "../report-generator.js";
+import { generateReport } from "../lib/report-generator.js";
 
 export default {
   name: "visualize",

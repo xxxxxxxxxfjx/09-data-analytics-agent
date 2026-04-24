@@ -17,7 +17,7 @@ import {
   getCsvStructure,
   filterData,
   getDataSummary,
-} from "../csv-loader.js";
+} from "../lib/csv-loader.js";
 // 引入共享状态（加载数据后存入 state，其他工具从 state 读取）
 import { setCurrentData } from "../state.js";
 

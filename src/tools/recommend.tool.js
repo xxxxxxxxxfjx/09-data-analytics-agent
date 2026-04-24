@@ -6,9 +6,9 @@
  */
 
 import * as z from "zod";
-import { loadFinancialData, filterData } from "../csv-loader.js";
+import { loadFinancialData, filterData } from "../lib/csv-loader.js";
 import { getCurrentData } from "../state.js";
-import { generateRecommendations } from "../recommendation.js";
+import { generateRecommendations } from "../lib/recommendation.js";
 
 export default {
   name: "recommend",

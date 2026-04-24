@@ -21,7 +21,7 @@ import { fileURLToPath } from "url";
 
 // ── 获取项目根目录 ──
 const __dirname = dirname(fileURLToPath(import.meta.url));
-// 从 demo/tools/ 向上 3 层到达项目根目录
+// 从 src/tools/ 向上 3 层到达项目根目录
 const PROJECT_ROOT = resolve(__dirname, "..", "..", "..");
 
 // ── 支持的数据文件扩展名 ──

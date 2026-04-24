@@ -5,14 +5,8 @@
 ## 运行方式
 
 ```bash
-# 🚀 推荐：插件化架构版本（交互式 + 流式输出）
-npx tsx 09-data-analytics-agent/demo/main.js
-
-# 单文件版（交互式，适合快速了解）
-npx tsx 09-data-analytics-agent/demo/financial-analytics-agent.js
-
-# TypeScript 版本（固定查询演示）
-npx tsx 09-data-analytics-agent/code/01-financial-analytics-agent.ts
+# 🚀 插件化架构（交互式 + 流式输出）
+npx tsx 09-data-analytics-agent/src/index.js
 ```
 
 ## Agent 使用指南
@@ -20,8 +14,8 @@ npx tsx 09-data-analytics-agent/code/01-financial-analytics-agent.ts
 ### 启动与退出
 
 ```bash
-# 启动 Agent（推荐）
-npx tsx 09-data-analytics-agent/demo/main.js
+# 启动 Agent
+npx tsx 09-data-analytics-agent/src/index.js
 
 # 退出：在对话中输入 exit 或 quit
 ```
@@ -49,7 +43,7 @@ findFile 搜索文件 → loadData 加载数据 → 存入共享状态 ──┐
                                             (都从共享状态读取同一份数据)
 ```
 
-> **共享状态机制**：`loadData` 加载的数据会自动存入 `state.js`，后续所有分析/可视化/推荐工具直接读取，不需要重复加载。
+> **共享状态机制**：`loadData` 加载的数据会自动存入 `src/state.js`，后续所有分析/可视化/推荐工具直接读取，不需要重复加载。
 
 ### 典型对话示例
 
@@ -181,7 +175,7 @@ export default {
 | `onError(error)` | 出错 | 显示错误信息 |
 | `end()` | Agent 退出 | 释放资源、打印总结 |
 
-**切换交互方式只需一步**：在 `main.js` 中替换适配器：
+**切换交互方式只需一步**：在 `src/index.js` 中替换适配器：
 
 ```js
 // 当前：终端交互
@@ -276,26 +270,28 @@ for await (const event of agent.streamEvents(input, { version: "v2" })) {
 
 ```
 09-data-analytics-agent/
-├── demo/                                    ← 插件化架构（纯 JS + 逐行中文注释）
-│   ├── main.js                              ← 🚀 入口（3 行核心：加载工具→选适配器→启动）
+├── src/                                     ← 源码目录
+│   ├── index.js                             ← 🚀 入口（加载工具→选适配器→启动）
 │   ├── agent.js                             ← Agent 核心引擎（LLM + 流式循环）
+│   ├── state.js                             ← 共享状态管理（工具间数据传递）
 │   ├── io/                                  ← IO 适配器层
 │   │   ├── base.js                          ← 适配器接口定义（8 个方法）
 │   │   └── terminal.js                      ← 终端适配器（readline + 打字机流式输出）
 │   ├── tools/                               ← 工具插件层（自动注册）
 │   │   ├── registry.js                      ← 自动扫描 *.tool.js
+│   │   ├── file-finder.tool.js              ← 智能文件搜索工具
 │   │   ├── load-data.tool.js                ← 数据加载工具
 │   │   ├── analyze.tool.js                  ← 统计分析工具
 │   │   ├── visualize.tool.js                ← 报表生成工具
 │   │   └── recommend.tool.js                ← 投资推荐工具
-│   ├── csv-loader.js                        ← 共享库：CSV 解析
-│   ├── statistics.js                        ← 共享库：统计计算
-│   ├── report-generator.js                  ← 共享库：HTML 报表
-│   ├── recommendation.js                    ← 共享库：推荐引擎
-│   └── financial-analytics-agent.js         ← 单文件版（交互式，适合快速了解）
-├── code/
-│   └── 01-financial-analytics-agent.ts      ← TypeScript 版
-├── tools/                                   ← TypeScript 版工具
+│   └── lib/                                 ← 共享业务逻辑库
+│       ├── csv-loader.js                    ← CSV 解析与数据加载
+│       ├── statistics.js                    ← 统计计算（概览/行业/个股/风险）
+│       ├── report-generator.js              ← HTML 可视化报表生成
+│       └── recommendation.js                ← 投资推荐引擎
+├── data/                                    ← 数据文件
+│   ├── financial-portfolio.csv              ← 金融投资组合数据
+│   └── employees.csv                        ← 示例员工数据
 ├── output/
 │   └── report.html                          ← 生成的可视化报表
 └── README.md
@@ -307,12 +303,12 @@ for await (const event of agent.streamEvents(input, { version: "v2" })) {
 
 ### 添加新工具
 
-在 `demo/tools/` 下新建 `xxx.tool.js`，无需改任何其他文件：
+在 `src/tools/` 下新建 `xxx.tool.js`，无需改任何其他文件：
 
 ```js
-// demo/tools/correlation.tool.js
+// src/tools/correlation.tool.js
 import * as z from "zod";
-import { loadFinancialData } from "../csv-loader.js";
+import { loadFinancialData } from "../lib/csv-loader.js";
 
 export default {
   name: "correlation",
@@ -335,7 +331,7 @@ export default {
 继承 `BaseIOAdapter`，实现接口方法：
 
 ```js
-// demo/io/websocket.js
+// src/io/websocket.js
 import { BaseIOAdapter } from "./base.js";
 
 export class WebSocketIOAdapter extends BaseIOAdapter {
@@ -347,7 +343,7 @@ export class WebSocketIOAdapter extends BaseIOAdapter {
 }
 ```
 
-在 `main.js` 中替换一行即可切换。
+在 `src/index.js` 中替换一行即可切换。
 
 ## 数据集说明
 

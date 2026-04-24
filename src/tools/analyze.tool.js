@@ -9,7 +9,7 @@
  */
 
 import * as z from "zod";
-import { loadFinancialData, filterData } from "../csv-loader.js";
+import { loadFinancialData, filterData } from "../lib/csv-loader.js";
 // 从共享状态获取当前数据（由 loadData 工具写入）
 import { getCurrentData } from "../state.js";
 import {
@@ -17,7 +17,7 @@ import {
   sectorAnalysis,
   stockAnalysis,
   riskAssessment,
-} from "../statistics.js";
+} from "../lib/statistics.js";
 
 export default {
   name: "analyze",

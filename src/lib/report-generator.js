@@ -395,7 +395,7 @@ export function generateReport(data) {
 
   // 确定输出目录路径
   const __dirname = dirname(fileURLToPath(import.meta.url));
-  const outputDir = join(__dirname, "..", "output");
+  const outputDir = join(__dirname, "..", "..", "output");
   // 如果输出目录不存在，递归创建
   if (!existsSync(outputDir)) {
     mkdirSync(outputDir, { recursive: true });
