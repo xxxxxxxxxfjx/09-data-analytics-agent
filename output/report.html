@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>金融投资组合分析报表</title>
+  <!-- 引入 Chart.js CDN（无需 npm 安装） -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    /* 全局重置 */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    /* 深色主题背景 */
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f172a; color: #e2e8f0; padding: 24px; }
+    /* 渐变标题 */
+    h1 { text-align: center; font-size: 2rem; margin-bottom: 8px; background: linear-gradient(135deg, #60a5fa, #a78bfa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    /* 副标题 */
+    .subtitle { text-align: center; color: #94a3b8; margin-bottom: 32px; font-size: 0.95rem; }
+    /* 两列网格布局 */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; max-width: 1400px; margin: 0 auto; }
+    /* 卡片样式 */
+    .card { background: #1e293b; border-radius: 16px; padding: 24px; box-shadow: 0 4px 24px rgba(0,0,0,0.3); }
+    /* 跨两列的卡片 */
+    .card-full { grid-column: 1 / -1; }
+    /* 卡片标题 */
+    .card h2 { font-size: 1.1rem; margin-bottom: 16px; color: #93c5fd; }
+    /* 图表画布自适应 */
+    canvas { width: 100% !important; max-height: 400px; }
+    /* 表格样式 */
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th { background: #334155; color: #93c5fd; padding: 10px 12px; text-align: left; position: sticky; top: 0; }
+    td { padding: 8px 12px; border-bottom: 1px solid #334155; }
+    tr:hover td { background: #334155; }
+    /* 风险等级徽章 */
+    .badge { padding: 2px 8px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; }
+    .badge-low { background: #166534; color: #86efac; }
+    .badge-medium { background: #854d0e; color: #fde047; }
+    .badge-high { background: #991b1b; color: #fca5a5; }
+    /* 页脚 */
+    .footer { text-align: center; color: #475569; margin-top: 32px; font-size: 0.8rem; }
+    /* 响应式：小屏改为单列 */
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <!-- 页面标题 -->
+  <h1>📊 金融投资组合分析报表</h1>
+  <p class="subtitle">由 LangChain.js 数据分析 Agent 自动生成 &bull; 2026/4/24</p>
+
+  <div class="grid">
+    <!-- 图表1：平均收益率柱状图 -->
+    <div class="card">
+      <h2>📊 各股票平均日收益率</h2>
+      <canvas id="returnsChart"></canvas>
+    </div>
+
+    <!-- 图表2：行业市值饼图 -->
+    <div class="card">
+      <h2>🥧 行业市值分布</h2>
+      <canvas id="sectorChart"></canvas>
+    </div>
+
+    <!-- 图表3：月度价格折线图（跨两列） -->
+    <div class="card card-full">
+      <h2>📈 月度平均收盘价趋势</h2>
+      <canvas id="priceChart"></canvas>
+    </div>
+
+    <!-- 图表4：风险 vs 收益散点图 -->
+    <div class="card">
+      <h2>📉 风险 vs 收益 (波动率 vs 平均收益)</h2>
+      <canvas id="riskChart"></canvas>
+    </div>
+
+    <!-- 图表5：汇总统计表格 -->
+    <div class="card">
+      <h2>📋 关键指标汇总表</h2>
+      <div style="max-height:400px;overflow-y:auto;">
+        <table>
+          <thead>
+            <tr><th>代码</th><th>行业</th><th>平均收益</th><th>波动率</th><th>夏普比</th><th>均价</th><th>PE</th><th>风险</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>AAPL</strong></td>
+              <td>Technology</td>
+              <td>-0.0743%</td>
+              <td>1.0683%</td>
+              <td>-1.40</td>
+              <td>$165.50</td>
+              <td>29.0</td>
+              <td><span class="badge badge-medium">Medium</span></td>
+            </tr>
+            <tr>
+              <td><strong>GOOGL</strong></td>
+              <td>Technology</td>
+              <td>0.2129%</td>
+              <td>1.2200%</td>
+              <td>2.51</td>
+              <td>$198.46</td>
+              <td>25.0</td>
+              <td><span class="badge badge-medium">Medium</span></td>
+            </tr>
+            <tr>
+              <td><strong>MSFT</strong></td>
+              <td>Technology</td>
+              <td>0.0256%</td>
+              <td>0.9258%</td>
+              <td>0.10</td>
+              <td>$388.95</td>
+              <td>35.0</td>
+              <td><span class="badge badge-low">Low</span></td>
+            </tr>
+            <tr>
+              <td><strong>TSLA</strong></td>
+              <td>Automotive</td>
+              <td>0.0539%</td>
+              <td>1.9295%</td>
+              <td>0.28</td>
+              <td>$244.45</td>
+              <td>62.0</td>
+              <td><span class="badge badge-high">High</span></td>
+            </tr>
+            <tr>
+              <td><strong>AMZN</strong></td>
+              <td>Consumer Cyclical</td>
+              <td>0.1504%</td>
+              <td>1.2649%</td>
+              <td>1.64</td>
+              <td>$206.66</td>
+              <td>57.9</td>
+              <td><span class="badge badge-medium">Medium</span></td>
+            </tr>
+            <tr>
+              <td><strong>NVDA</strong></td>
+              <td>Technology</td>
+              <td>0.1608%</td>
+              <td>1.8307%</td>
+              <td>1.22</td>
+              <td>$622.52</td>
+              <td>65.1</td>
+              <td><span class="badge badge-high">High</span></td>
+            </tr>
+            <tr>
+              <td><strong>META</strong></td>
+              <td>Technology</td>
+              <td>-0.0157%</td>
+              <td>1.4509%</td>
+              <td>-0.39</td>
+              <td>$376.83</td>
+              <td>27.0</td>
+              <td><span class="badge badge-medium">Medium</span></td>
+            </tr>
+            <tr>
+              <td><strong>JPM</strong></td>
+              <td>Financial</td>
+              <td>0.0249%</td>
+              <td>0.8413%</td>
+              <td>0.10</td>
+              <td>$183.58</td>
+              <td>11.0</td>
+              <td><span class="badge badge-low">Low</span></td>
+            </tr>
+            <tr>
+              <td><strong>V</strong></td>
+              <td>Financial</td>
+              <td>0.0636%</td>
+              <td>0.7267%</td>
+              <td>0.96</td>
+              <td>$286.48</td>
+              <td>30.0</td>
+              <td><span class="badge badge-low">Low</span></td>
+            </tr>
+            <tr>
+              <td><strong>BRK-B</strong></td>
+              <td>Financial</td>
+              <td>-0.0132%</td>
+              <td>0.5510%</td>
+              <td>-0.95</td>
+              <td>$362.04</td>
+              <td>9.0</td>
+              <td><span class="badge badge-low">Low</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <p class="footer">Powered by LangChain.js &bull; Chart.js &bull; 数据分析 Agent</p>
+
+  <script>
+    // ═════════════ Chart.js 图表初始化 ═════════════
+
+    // 图表1：柱状图 — 各股票平均日收益率
+    new Chart(document.getElementById('returnsChart'), {
+      type: 'bar', // 柱状图类型
+      data: {
+        labels: ["AAPL","GOOGL","MSFT","TSLA","AMZN","NVDA","META","JPM","V","BRK-B"],  // X 轴标签
+        datasets: [{
+          label: '平均日收益率 (%)',                                  // 图例文字
+          data: [-0.0743,0.2129,0.0256,0.0539,0.1504,0.1608,-0.0157,0.0249,0.0636,-0.0132],  // 数据值
+          backgroundColor: ["#4dc9f6","#f67019","#f53794","#537bc4","#acc236","#166a8f","#00a950","#58595b","#8549ba","#e6194b"], // 柱子颜色
+          borderRadius: 6, // 圆角柱子
+        }]
+      },
+      options: {
+        responsive: true, // 自适应容器大小
+        plugins: { legend: { display: false } }, // 隐藏图例（只有一个数据集）
+        scales: {
+          y: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } },
+          x: { ticks: { color: '#94a3b8' }, grid: { display: false } }
+        }
+      }
+    });
+
+    // 图表2：环形饼图 — 行业市值分布
+    new Chart(document.getElementById('sectorChart'), {
+      type: 'doughnut', // 环形饼图
+      data: {
+        labels: ["Technology","Automotive","Consumer Cyclical","Financial"],
+        datasets: [{
+          data: [2100,778,2133,622],
+          backgroundColor: ["#4dc9f6","#f67019","#f53794","#537bc4"],
+          borderWidth: 0, // 无边框
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom', labels: { color: '#94a3b8', padding: 16 } } }
+      }
+    });
+
+    // 图表3：折线图 — 月度价格趋势（每只股票一条线）
+    new Chart(document.getElementById('priceChart'), {
+      type: 'line', // 折线图
+      data: {
+        labels: ["2024-01","2024-02","2024-03","2024-04","2024-05","2024-06","2024-07","2024-08","2024-09","2024-10","2024-11","2024-12"],
+        datasets: [{"label":"AAPL","data":[175.62,175.57,171.01,166.58,161.89,162.82,163.54,166.47,168.6,159.53,160.01,154.31],"borderColor":"#4dc9f6","backgroundColor":"#4dc9f620","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"GOOGL","data":[139.09,142.51,152.63,179.2,199.11,202.87,203.41,219.37,226.15,239.44,245.38,232.56],"borderColor":"#f67019","backgroundColor":"#f6701920","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"MSFT","data":[383.97,393.6,398.14,410.36,404.86,402.25,377.46,373.45,378.01,379.25,380.48,386.17],"borderColor":"#f53794","backgroundColor":"#f5379420","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"TSLA","data":[256,294.08,273.14,254,233.53,195.58,206.37,218.42,229.07,223.58,270.93,276.39],"borderColor":"#537bc4","backgroundColor":"#537bc420","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"AMZN","data":[167.26,166.98,175.99,180.31,197.03,212.03,220.1,222.29,227.66,238.4,238.41,233.68],"borderColor":"#acc236","backgroundColor":"#acc23620","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"NVDA","data":[510.57,530.16,575.7,602.62,671.82,684.34,692.78,615.16,638.07,631.22,643.84,676.94],"borderColor":"#166a8f","backgroundColor":"#166a8f20","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"META","data":[347.18,326.97,351.04,370.54,395.13,401.74,407.24,413.98,415.82,391.34,370.65,331.56],"borderColor":"#00a950","backgroundColor":"#00a95020","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"JPM","data":[164.78,181.78,184.36,179.77,179.34,182.81,185.68,196.78,199.38,191.47,176.85,179.94],"borderColor":"#58595b","backgroundColor":"#58595b20","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"V","data":[280.88,277.89,282.45,285.53,287.24,284.92,286.64,275.58,273.85,279.79,303.18,319.68],"borderColor":"#8549ba","backgroundColor":"#8549ba20","tension":0.3,"pointRadius":3,"borderWidth":2},{"label":"BRK-B","data":[352.91,350.75,357,358.84,363.29,375.88,378.76,377.51,371.89,359.92,349.06,349.27],"borderColor":"#e6194b","backgroundColor":"#e6194b20","tension":0.3,"pointRadius":3,"borderWidth":2}]
+      },
+      options: {
+        responsive: true,
+        interaction: { mode: 'index', intersect: false }, // 悬停时显示同一 X 轴所有点
+        plugins: { legend: { labels: { color: '#94a3b8' } } },
+        scales: {
+          y: { ticks: { color: '#94a3b8', callback: v => '$' + v }, grid: { color: '#334155' } },
+          x: { ticks: { color: '#94a3b8' }, grid: { display: false } }
+        }
+      }
+    });
+
+    // 图表4：散点图 — 风险（波动率）vs 收益
+    new Chart(document.getElementById('riskChart'), {
+      type: 'scatter', // 散点图
+      data: {
+        datasets: [{"label":"AAPL","data":[{"x":1.0683,"y":-0.0743}],"backgroundColor":"#4dc9f6","pointRadius":8,"pointHoverRadius":12},{"label":"GOOGL","data":[{"x":1.22,"y":0.2129}],"backgroundColor":"#f67019","pointRadius":8,"pointHoverRadius":12},{"label":"MSFT","data":[{"x":0.9258,"y":0.0256}],"backgroundColor":"#f53794","pointRadius":8,"pointHoverRadius":12},{"label":"TSLA","data":[{"x":1.9295,"y":0.0539}],"backgroundColor":"#537bc4","pointRadius":8,"pointHoverRadius":12},{"label":"AMZN","data":[{"x":1.2649,"y":0.1504}],"backgroundColor":"#acc236","pointRadius":8,"pointHoverRadius":12},{"label":"NVDA","data":[{"x":1.8307,"y":0.1608}],"backgroundColor":"#166a8f","pointRadius":8,"pointHoverRadius":12},{"label":"META","data":[{"x":1.4509,"y":-0.0157}],"backgroundColor":"#00a950","pointRadius":8,"pointHoverRadius":12},{"label":"JPM","data":[{"x":0.8413,"y":0.0249}],"backgroundColor":"#58595b","pointRadius":8,"pointHoverRadius":12},{"label":"V","data":[{"x":0.7267,"y":0.0636}],"backgroundColor":"#8549ba","pointRadius":8,"pointHoverRadius":12},{"label":"BRK-B","data":[{"x":0.551,"y":-0.0132}],"backgroundColor":"#e6194b","pointRadius":8,"pointHoverRadius":12}]
+      },
+      options: {
+        responsive: true,
+        plugins: { legend: { labels: { color: '#94a3b8' } } },
+        scales: {
+          x: { title: { display: true, text: '波动率 (%)', color: '#94a3b8' }, ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+          y: { title: { display: true, text: '平均收益率 (%)', color: '#94a3b8' }, ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+        }
+      }
+    });
+  </script>
+</body>
+</html>
