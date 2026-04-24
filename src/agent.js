@@ -1,9 +1,8 @@
 /**
- * Agent 核心引擎
+ * Agent 核心引擎（ReAct 模式）
  *
- * 职责：创建 Agent 实例 + 运行交互循环
- * 不关心具体的工具实现（由 tools/ 插件提供）
- * 不关心具体的交互方式（由 io/ 适配器提供）
+ * 使用 LangGraph 的 ReAct Agent，推理过程对用户可见：
+ *   Thought（思考）→ Action（调用工具）→ Observation（观察结果）→ Final Answer
  *
  * 架构：
  *   [IO 适配器] ←→ [Agent 引擎（本文件）] ←→ [工具插件]
@@ -11,12 +10,14 @@
  * 这个文件是整个系统的"胶水层"：
  *   - 接收工具数组（从 registry 自动加载）
  *   - 接收 IO 适配器（决定怎么输入输出）
- *   - 创建 LangChain Agent
+ *   - 创建 ReAct Agent（LangGraph）
  *   - 运行主循环：获取输入 → 流式调用 Agent → 输出结果
  */
 
-// 导入 LangChain 核心函数
-import { createAgent, HumanMessage, AIMessage, SystemMessage } from "langchain";
+// 导入 LangGraph ReAct Agent
+import { createReactAgent } from "@langchain/langgraph/prebuilt";
+// 导入消息类型
+import { HumanMessage, AIMessage } from "@langchain/core/messages";
 // 导入 OpenAI 聊天模型
 import { ChatOpenAI } from "@langchain/openai";
 // 导入共享状态清理函数（退出时释放数据）
@@ -36,7 +37,7 @@ export async function runAgent(options) {
   const {
     tools,                                       // 工具数组（必须）
     io,                                          // IO 适配器（必须）
-    agentName = "金融数据分析 Agent",              // Agent 名称（可选）
+    agentName = "大数据分析 Agent",                // Agent 名称（可选）
     modelConfig = {},                            // 模型配置覆盖（可选）
   } = options;
 
@@ -50,68 +51,64 @@ export async function runAgent(options) {
     ...modelConfig,                                         // 允许外部覆盖任何配置
   });
 
-  // ── 步骤 2：创建 Agent ──
-  // createAgent 将 LLM + 工具组合成自主决策的 Agent
-  const agent = createAgent({
-    model,
-    tools,
-  });
-
-  // ── 步骤 3：初始化 IO 适配器 ──
-  // 传入 Agent 信息（名称、工具列表），让适配器显示欢迎信息
-  await io.start({
-    name: agentName,
-    tools: tools.map((t) => t.name), // 提取工具名称列表
-  });
-
-  // ── 步骤 4：初始化对话记忆 ──
-  // messageHistory 是整个对话的"记忆"：累积所有用户消息和 Agent 回复
-  // 每次调用 Agent 时传入完整历史，这样 Agent 能记住之前聊过什么
-  //
-  // 示例：经过 3 轮对话后，messageHistory 大致是：
-  //   [ SystemMessage("你是..."),
-  //     HumanMessage("加载数据"), AIMessage("已加载2510行..."),
-  //     HumanMessage("分析科技板块"), AIMessage("科技板块表现..."),
-  //     HumanMessage("刚才那个NVDA呢"), AIMessage("NVDA的详细指标...") ]
-  //
-  // 第 3 轮时 Agent 能理解"刚才那个"指的是前面提到的 NVDA
-
-  // 获取项目根目录路径（告诉 Agent 它在哪里）
+  // ── 步骤 2：构建系统提示词 ──
+  // 系统提示词通过 stateModifier 注入，不放在 messageHistory 中
   const projectRoot = process.cwd();
-
-  // ── 系统提示词（System Prompt）──
-  // 这是 Agent 的"身份说明书"，告诉 LLM：
-  //   1. 你是谁、能做什么
-  //   2. 你在哪个目录
-  //   3. 有哪些工具、什么时候该用哪个
-  //   4. 工具之间的协作流程
-  // 没有这个提示词，LLM 不知道自己的上下文环境
   const toolNames = tools.map((t) => t.name).join(", ");
-  const systemPrompt = new SystemMessage(
-    `你是一个专业的金融数据分析 Agent，运行在以下项目目录中：\n` +
+  const systemPrompt =
+    `你是一个专业的大数据分析 Agent（ReAct 模式），运行在以下项目目录中：\n` +
     `  项目根目录: ${projectRoot}\n` +
     `  默认数据目录: ${projectRoot}/data/\n` +
     `\n` +
     `你拥有以下工具: ${toolNames}\n` +
     `\n` +
     `工具使用指南：\n` +
-    `  - 当用户想查找文件时 → 使用 findFile 工具搜索（支持按文件名关键词和类型过滤）\n` +
-    `  - 当用户想加载/查看数据时 → 使用 loadData 工具（不传 filePath 加载默认金融数据；传 filePath 加载指定文件）\n` +
-    `  - 当用户想分析数据时 → 使用 analyze 工具（支持 overview/sector/stock/risk 四种分析）\n` +
-    `  - 当用户想看图表报表时 → 使用 visualize 工具生成 HTML 报表\n` +
-    `  - 当用户想要投资建议时 → 使用 recommend 工具\n` +
+    `  - findFile → 搜索项目中的数据文件（按关键词和类型过滤）\n` +
+    `  - loadData → 加载 CSV 数据（必须先加载才能分析）\n` +
+    `  - dataProfile → 数据画像（列类型、缺失值、异常值、重复行检测）\n` +
+    `  - correlation → 相关性分析（Pearson 系数矩阵、强相关发现）\n` +
+    `  - aggregate → 分组聚合统计（Group By + count/sum/mean/min/max/median）\n` +
+    `  - trend → 时序趋势分析（移动平均、环比增长率）\n` +
+    `  - analyze → 金融统计分析（概览/行业/个股/风险）\n` +
+    `  - visualize → 生成交互式 HTML 可视化报表\n` +
+    `  - recommend → 投资推荐（综合评分、选股建议）\n` +
+    `  - exportData → 导出数据为 CSV 或 JSON\n` +
     `\n` +
     `典型工作流：\n` +
-    `  用户说"打开某个数据" → 先用 findFile 搜索文件 → 再用 loadData(filePath=...) 加载\n` +
-    `  用户说"分析数据" → 先确保已加载数据 → 再用 analyze 进行分析\n` +
+    `  用户说"打开某个数据" → 先用 findFile 搜索 → 再用 loadData 加载\n` +
+    `  用户说"分析数据" → 先确保已加载 → 再用 dataProfile/correlation/aggregate/analyze 等\n` +
+    `  用户说"导出数据" → 使用 exportData 导出 CSV 或 JSON\n` +
     `\n` +
-    `回复使用中文。如果工具返回了结果，基于结果给出清晰的总结。`,
-  );
+    `回复使用中文。如果工具返回了结果，基于结果给出清晰的总结和洞察。`;
 
-  // 系统提示词作为对话历史的第一条消息（始终存在）
-  const messageHistory = [systemPrompt];
+  // ── 步骤 3：创建 ReAct Agent ──
+  // LangGraph 的 createReactAgent 实现完整的 ReAct 循环：
+  //   Thought → Action → Observation → ... → Final Answer
+  // stateModifier 将系统提示词注入到每次 LLM 调用前
+  const agent = createReactAgent({
+    llm: model,
+    tools,
+    stateModifier: systemPrompt,
+  });
 
-  // ── 步骤 5：主交互循环 ──
+  // ── 步骤 4：初始化 IO 适配器 ──
+  // 传入 Agent 信息（名称、工具列表），让适配器显示欢迎信息
+  await io.start({
+    name: agentName,
+    tools: tools.map((t) => t.name), // 提取工具名称列表
+  });
+
+  // ── 步骤 5：初始化对话记忆 ──
+  // messageHistory 只保存 HumanMessage 和 AIMessage
+  // 系统提示词已通过 stateModifier 注入，不在 history 中
+  //
+  // 示例：经过 3 轮对话后，messageHistory 大致是：
+  //   [ HumanMessage("加载数据"), AIMessage("已加载2510行..."),
+  //     HumanMessage("分析科技板块"), AIMessage("科技板块表现..."),
+  //     HumanMessage("刚才那个NVDA呢"), AIMessage("NVDA的详细指标...") ]
+  const messageHistory = [];
+
+  // ── 步骤 6：主交互循环 ──
   while (true) {
     // 通过 IO 适配器获取用户输入
     const query = await io.getInput();
@@ -128,9 +125,9 @@ export async function runAgent(options) {
     await io.onToken("\n🤖 Agent: ");
 
     try {
-      // ── 流式调用 Agent（传入完整对话历史） ──
-      // 关键区别：之前是 [new HumanMessage(query)]（只有当前一条）
-      //          现在是 messageHistory（包含所有历史消息）
+      // ── 流式调用 ReAct Agent（传入完整对话历史） ──
+      // ReAct 循环：Thought → Action → Observation → ... → Final Answer
+      // Agent 可能多次调用 LLM 和工具，所有中间过程都通过事件流输出
       const stream = agent.streamEvents(
         { messages: [...messageHistory] }, // 传入完整历史的副本
         { version: "v2" },
@@ -174,7 +171,7 @@ export async function runAgent(options) {
     }
   }
 
-  // ── 步骤 6：清理 ──
+  // ── 步骤 7：清理 ──
   // 清空对话历史和共享数据，释放内存
   messageHistory.length = 0;
   clearCurrentData();

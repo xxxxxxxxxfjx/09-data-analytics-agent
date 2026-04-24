@@ -20,27 +20,36 @@ npx tsx 09-data-analytics-agent/src/index.js
 # 退出：在对话中输入 exit 或 quit
 ```
 
-启动后 Agent 会自动加载 5 个工具插件，进入交互式对话模式。支持**流式打字机输出**和**多轮上下文记忆**——Agent 能记住你之前说过的话。
+启动后 Agent 会自动加载 10 个工具插件，进入交互式对话模式。支持**流式打字机输出**和**多轮上下文记忆**——Agent 能记住你之前说过的话。
 
-### 5 个工具一览
+### 10 个工具一览
 
 | 工具 | 功能 | 触发方式 |
 |------|------|---------|
 | `findFile` | 智能搜索项目中的数据文件 | "找一下 xxx 文件"、"有哪些 csv" |
 | `loadData` | 加载 CSV 数据（默认或指定路径） | "加载金融数据"、"打开 employees.csv" |
+| `dataProfile` | 数据画像（列分析、缺失值、异常值） | "做个数据体检"、"有没有缺失值" |
+| `correlation` | 相关性分析（Pearson 系数矩阵） | "哪些列相关性强"、"相关性分析" |
+| `aggregate` | 聚合分析（分组统计 Group By） | "按行业汇总"、"按部门统计人数" |
+| `trend` | 趋势分析（移动平均、增长率） | "价格趋势"、"月度变化趋势" |
 | `analyze` | 统计分析（概览/行业/个股/风险） | "分析科技板块"、"NVDA 怎么样" |
 | `visualize` | 生成交互式 HTML 可视化报表 | "生成图表"、"可视化报表" |
 | `recommend` | 投资推荐（评分、配置、选股） | "给我投资建议" |
+| `exportData` | 数据导出（CSV/JSON） | "导出为 csv"、"导出 json" |
 
 ### 工具协作流
 
 ```
-findFile 搜索文件 → loadData 加载数据 → 存入共享状态 ──┐
-                                                      ↓
-                                               ┌──────┼──────┐
-                                               ↓      ↓      ↓
-                                            analyze  visualize  recommend
-                                            (都从共享状态读取同一份数据)
+findFile 搜索文件 → loadData 加载数据 → 存入共享状态 ──────────────────┐
+                                                                     ↓
+                    ┌──────────┬──────────┬───────────┬──────────┬────┴─────┐
+                    ↓          ↓          ↓           ↓          ↓          ↓
+               dataProfile  correlation  aggregate   trend    analyze   visualize
+               (数据画像)    (相关性)    (聚合统计)  (趋势)   (统计)    (可视化)
+                    │          │          │           │          │          │
+                    └──────────┴──────────┴───────────┴──────────┴──────────┘
+                                              ↓
+                                    recommend(推荐) / exportData(导出)
 ```
 
 > **共享状态机制**：`loadData` 加载的数据会自动存入 `src/state.js`，后续所有分析/可视化/推荐工具直接读取，不需要重复加载。
@@ -110,12 +119,17 @@ findFile 搜索文件 → loadData 加载数据 → 存入共享状态 ──┐
 |------|---------|
 | **找文件** | "有没有 json 格式的数据"、"找一下 metrics 相关的文件" |
 | **加载数据** | "加载金融数据"、"打开 data/employees.csv" |
+| **数据画像** | "做个数据体检"、"有缺失值吗"、"检测异常值"、"有重复行吗" |
+| **相关性** | "哪些列相关性强"、"close 和 volume 相关吗" |
+| **聚合统计** | "按行业汇总均值"、"按部门统计人数"、"分组求和" |
+| **趋势分析** | "价格月度趋势"、"volume 的变化趋势" |
 | **概览分析** | "给我数据概览"、"总共有多少条记录" |
 | **行业分析** | "对比各行业表现"、"科技板块收益率多少" |
 | **个股分析** | "TSLA 怎么样"、"分析一下苹果股票" |
 | **风险评估** | "哪只股票风险最高"、"波动率排名" |
 | **可视化** | "生成图表"、"做一个报表" |
 | **投资建议** | "推荐买哪只"、"给我投资建议" |
+| **数据导出** | "导出为 csv"、"把数据导出成 json" |
 | **追问** | "详细说说"、"刚才那个再分析一下"、"和上一个比呢" |
 
 ### 输出方式
@@ -281,11 +295,21 @@ for await (const event of agent.streamEvents(input, { version: "v2" })) {
 │   │   ├── registry.js                      ← 自动扫描 *.tool.js
 │   │   ├── file-finder.tool.js              ← 智能文件搜索工具
 │   │   ├── load-data.tool.js                ← 数据加载工具
-│   │   ├── analyze.tool.js                  ← 统计分析工具
+│   │   ├── data-profile.tool.js             ← 数据画像工具（缺失值/异常值/重复行）
+│   │   ├── correlation.tool.js              ← 相关性分析工具（Pearson 矩阵）
+│   │   ├── aggregate.tool.js                ← 聚合分析工具（Group By 分组统计）
+│   │   ├── trend.tool.js                    ← 趋势分析工具（移动平均/增长率）
+│   │   ├── analyze.tool.js                  ← 统计分析工具（金融专用）
 │   │   ├── visualize.tool.js                ← 报表生成工具
-│   │   └── recommend.tool.js                ← 投资推荐工具
+│   │   ├── recommend.tool.js                ← 投资推荐工具
+│   │   └── export-data.tool.js              ← 数据导出工具（CSV/JSON）
 │   └── lib/                                 ← 共享业务逻辑库
 │       ├── csv-loader.js                    ← CSV 解析与数据加载
+│       ├── data-profile.js                  ← 数据画像（列分析/缺失值/异常值）
+│       ├── correlation.js                   ← Pearson 相关系数计算
+│       ├── aggregation.js                   ← 分组聚合（count/sum/mean/min/max）
+│       ├── trend.js                         ← 时序趋势（移动平均/环比增长率）
+│       ├── export.js                        ← 数据导出（CSV/JSON 文件写入）
 │       ├── statistics.js                    ← 统计计算（概览/行业/个股/风险）
 │       ├── report-generator.js              ← HTML 可视化报表生成
 │       └── recommendation.js                ← 投资推荐引擎
